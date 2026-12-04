@@ -81,8 +81,21 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="game.js"></script>
 <script src="online.js"></script>
+
 <script>
-window.initializeOnline();
+window.addEventListener("load", () => {
+  const status = document.getElementById("onlineStatus");
+
+  status.textContent = "初期化関数を確認中...";
+
+  console.log("Supabase:", window.supabase);
+  console.log("initializeOnline:", window.initializeOnline);
+
+  if (typeof window.initializeOnline !== "function") {
+    status.textContent = "エラー: initializeOnline が見つかりません";
+    return;
+  }
+
+  window.initializeOnline();
+});
 </script>
-</body>
-</html>

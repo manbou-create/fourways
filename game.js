@@ -181,30 +181,63 @@ return;
 movePlayer(x,y);
 }
 
+
 function movePlayer(x,y){
-const p=players[currentPlayer];
-p.x=x;
-p.y=y;
-if(x===GOAL.x&&y===GOAL.y){
-gameOver=true;
-message.textContent=p.color+" "+p.name+(isAI(p)?" AI":"")+" の勝利！！🏆";
-render();
-return;
-}
-message.textContent=p.color+" "+p.name+" が移動しました！";
-nextTurn();
+  const p=players[currentPlayer];
+
+  p.x=x;
+  p.y=y;
+
+  if(x===GOAL.x&&y===GOAL.y){
+    gameOver=true;
+
+    message.textContent=
+      p.color+" "+p.name+(isAI(p)?" AI":"")+" の勝利！！🏆";
+
+    // 勝利状態もオンライン保存
+    if(typeof window.saveOnlineGameState==="function"){
+      window.saveOnlineGameState(getGameState());
+    }
+
+    render();
+    return;
+  }
+
+  message.textContent=
+    p.color+" "+p.name+" が移動しました！";
+
+  nextTurn();
 }
 
+
+
 function nextTurn(){
-if(gameOver)return;
-currentPlayer++;
-if(currentPlayer>=players.length){currentPlayer=0;round++}
-mode="move";
-const p=players[currentPlayer];
-message.textContent=p.color+" "+p.name+(isAI(p)?" AIの思考中...":" のターンです。");
-render();
-if(isAI(p))scheduleAI();
+  if(gameOver)return;
+
+  currentPlayer++;
+
+  if(currentPlayer>=players.length){
+    currentPlayer=0;
+    round++;
+  }
+
+  mode="move";
+
+  const p=players[currentPlayer];
+
+  message.textContent=
+    p.color+" "+p.name+(isAI(p)?" AIの思考中...":" のターンです。");
+
+  // オンライン参加中ならゲーム状態を保存
+  if(typeof window.saveOnlineGameState==="function"){
+    window.saveOnlineGameState(getGameState());
+  }
+
+  render();
+
+  if(isAI(p))scheduleAI();
 }
+
 
 function cancelWallMode(){
 if(gameOver||isAI(players[currentPlayer]))return;
@@ -240,6 +273,38 @@ $("setupPanel").classList.add("hidden");
 $("gameArea").classList.remove("hidden");
 message.textContent=gameMode==="ai"?"🔴 あなたのターンです。":"🔴 赤プレイヤーのターンです。";
 render();
+}
+// ========================================
+// オンライン同期用：ゲーム状態を取得
+// ========================================
+
+function getGameState() {
+  return {
+    players: players.map(p => ({
+      id: p.id,
+      name: p.name,
+      color: p.color,
+      x: p.x,
+      y: p.y,
+      walls: p.walls
+    })),
+
+    walls: walls.map(w => ({
+      x: w.x,
+      y: w.y,
+      type: w.type,
+      owner: w.owner
+    })),
+
+    currentPlayer,
+    round,
+    mode,
+    wallType,
+    gameOver,
+    gameStarted,
+    gameMode,
+    aiDifficulty
+  };
 }
 
 // AIが移動先を戦略的に選ぶ
@@ -434,3 +499,76 @@ $("setupPanel").classList.remove("hidden");
 document.addEventListener("keydown",e=>{
 if(e.key==="Escape"&&mode==="wall")cancelWallMode();
 });
+// オンライン同期用に公開
+window.getGameState = getGameState;
+// ========================================
+// オンライン受信データをゲームに反映
+// ========================================
+
+function applyOnlineGameState(state) {
+  if (!state) return;
+
+  // プレイヤー情報を更新
+  if (Array.isArray(state.players)) {
+    state.players.forEach((savedPlayer, index) => {
+      if (!players[index]) return;
+
+      players[index].id = savedPlayer.id;
+      players[index].name = savedPlayer.name;
+      players[index].color = savedPlayer.color;
+      players[index].x = savedPlayer.x;
+      players[index].y = savedPlayer.y;
+      players[index].walls = savedPlayer.walls;
+    });
+  }
+
+  // 壁情報を更新
+  if (Array.isArray(state.walls)) {
+    walls = state.walls.map(wall => ({
+      x: wall.x,
+      y: wall.y,
+      type: wall.type,
+      owner: wall.owner
+    }));
+  }
+
+  // ターン情報
+  if (typeof state.currentPlayer === "number") {
+    currentPlayer = state.currentPlayer;
+  }
+
+  if (typeof state.round === "number") {
+    round = state.round;
+  }
+
+  // ゲームモード情報
+  if (typeof state.mode === "string") {
+    mode = state.mode;
+  }
+
+  if (typeof state.wallType === "string") {
+    wallType = state.wallType;
+  }
+
+  if (typeof state.gameOver === "boolean") {
+    gameOver = state.gameOver;
+  }
+
+  if (typeof state.gameStarted === "boolean") {
+    gameStarted = state.gameStarted;
+  }
+
+  if (typeof state.gameMode === "string") {
+    gameMode = state.gameMode;
+  }
+
+  if (typeof state.aiDifficulty === "string") {
+    aiDifficulty = state.aiDifficulty;
+  }
+
+  // 盤面を再描画
+  render();
+}
+
+// 外部（online.js）から呼べるようにする
+window.applyOnlineGameState = applyOnlineGameState;

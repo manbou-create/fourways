@@ -95,3 +95,136 @@ footer{text-align:center;color:#617089;font-size:10px;margin-top:20px;letter-spa
 .wall-choice-list{gap:8px}
 .wall-choice{min-height:90px}
 }
+/* ===================================
+   ONLINE LOBBY 横長レイアウト
+=================================== */
+
+/* オンライン選択時、設定画面を横に広げる */
+.setup-panel:has(#onlinePanel.visible) {
+  max-width: 1000px;
+  width: 96%;
+}
+
+/* ロビーを横並び */
+.online-panel.visible {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  align-items: center;
+}
+
+/* タイトル */
+.online-panel h3:first-child {
+  grid-column: 1 / -1;
+}
+
+/* 説明 */
+.online-panel p {
+  grid-column: 1 / -1;
+}
+
+/* 部屋作成 */
+#createRoomButton {
+  grid-column: 1;
+}
+
+/* または */
+.online-panel > div:nth-child(3) {
+  grid-column: 2;
+  text-align: center;
+}
+
+/* コード入力 */
+#roomCodeInput {
+  grid-column: 3;
+  width: 100%;
+}
+
+/* 参加ボタン */
+#joinRoomButton {
+  grid-column: 4;
+}
+
+/* ルーム情報は下段に横幅いっぱい */
+#onlineRoom {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+/* 4人の参加枠を横一列 */
+#onlinePlayerList {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+/* プレイヤー枠 */
+.online-player {
+  min-width: 0;
+  padding: 14px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* ルームコード */
+.room-code {
+  font-size: 36px;
+}
+
+/* コピーボタン */
+#copyRoomCodeButton {
+  display: block;
+  width: 220px;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+/* メッセージ */
+#roomMessage {
+  margin-top: 15px;
+}
+
+/* 退出ボタン */
+#leaveRoomButton {
+  width: 100%;
+}
+
+/* ===================================
+   スマホでは縦並びに戻す
+=================================== */
+
+@media (max-width: 650px) {
+
+  .setup-panel:has(#onlinePanel.visible) {
+    width: 96%;
+    max-width: 430px;
+  }
+
+  .online-panel.visible {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .online-panel.visible > * {
+    width: 100%;
+  }
+
+  #onlinePlayerList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #createRoomButton,
+  #joinRoomButton,
+  #roomCodeInput {
+    width: 100%;
+  }
+
+  .room-code {
+    font-size: 28px;
+  }
+}
