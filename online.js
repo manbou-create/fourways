@@ -797,17 +797,28 @@ async function enterRoom(room, seat) {
         table: "fourways_game_states",
         filter: "room_id=eq." + room.id
       },
-      payload => {
-        if (payload.new && payload.new.game_state) {
-          window.latestOnlineGameState = payload.new.game_state;
+      
+payload => {
+  if (payload.new && payload.new.game_state) {
+    const state = payload.new.game_state;
 
-          console.log(
-            "オンラインゲーム状態を受信しました",
-            payload.new.game_state
-          );
-        }
-      }
-    )
+    window.latestOnlineGameState = state;
+
+    console.log("オンラインゲーム状態を受信しました", state);
+
+    // ゲーム画面が表示済みなら盤面に反映
+    const gameArea = document.getElementById("gameArea");
+
+    if (
+      gameArea &&
+      !gameArea.classList.contains("hidden") &&
+      typeof window.applyOnlineGameState === "function"
+    ) {
+      window.applyOnlineGameState(state);
+    }
+  }
+})
+
     .subscribe(status => {
       if (status === "SUBSCRIBED") {
         console.log("ゲーム状態のリアルタイム受信開始");
@@ -873,6 +884,36 @@ async function refreshRoom() {
     }
 
     currentRoom = room;
+    // 対戦開始状態を確認
+
+// 対戦開始状態を確認
+if (room.status === "playing") {
+
+  // オンライン開始ボタンを隠す
+  const startButton =
+    document.getElementById("startOnlineGameButton");
+
+  if (startButton) {
+    startButton.style.display = "none";
+  }
+
+  // ゲームをまだ開始していない場合  
+if (typeof startGame === "function" && !gameStarted) {
+  startGame();
+}
+
+// 保存済み状態があれば反映
+if (
+  window.latestOnlineGameState &&
+  typeof window.applyOnlineGameState === "function"
+) {
+  window.applyOnlineGameState(window.latestOnlineGameState);
+}
+
+
+  return;
+}
+
 
     // 参加者一覧を取得
     const { data: players, error } =
@@ -1110,6 +1151,21 @@ if (error || !updatedRoom) {
   console.error(error || "ルームが更新されていません");
   return;
 }
+
+  // ゲームを初期化
+  if (typeof startGame === "function") {
+    startGame();
+  } else {
+    console.error("startGame関数が見つかりません");
+    return;
+  }
+
+  // 初期ゲーム状態をSupabaseに保存
+  const initialState = getGameState();
+  await saveOnlineGameState(initialState);
+
+  console.log("オンライン対戦の初期状態を保存しました");
+
 
   const message = document.getElementById("roomMessage");
 

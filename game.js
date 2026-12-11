@@ -14,7 +14,9 @@ const $=id=>document.getElementById(id);
 
 function inside(x,y){return x>=0&&x<SIZE&&y>=0&&y<SIZE}
 function getPlayerAt(x,y){return players.find(p=>p.x===x&&p.y===y)}
-function isAI(p){return gameMode==="ai"&&p.id!=="red"}
+function isAI(p){
+  return gameMode==="ai"&&p.id!=="red";
+}
 
 function isBlocked(x1,y1,x2,y2){
 return walls.some(w=>{
@@ -110,10 +112,22 @@ walls.pop();
 message.textContent="全員のゴールへの道を残してください！";
 return false;
 }
+
 p.walls--;
 message.textContent=p.color+" "+p.name+" が壁を設置しました！";
+
 nextTurn();
+
+// オンライン対戦の状態を保存
+if(
+  gameMode === "online" &&
+  typeof window.saveOnlineGameState === "function"
+){
+  window.saveOnlineGameState(getGameState());
+}
+
 return true;
+
 }
 
 function addWallVisual(cell,w){
@@ -170,20 +184,52 @@ $("wallDirection").classList.toggle("selected",mode==="wall"&&wallType==="horizo
 $("verticalDirection").classList.toggle("selected",mode==="wall"&&wallType==="vertical");
 }
 
+
 function handleCell(x,y){
-if(gameOver||!gameStarted||isAI(players[currentPlayer]))return;
-if(mode==="wall"){placeWall(x,y);return}
-const target=legalMoves.find(m=>m.x===x&&m.y===y);
-if(!target){
-message.textContent=getPlayerAt(x,y)?"相手のコマがいるマスには止まれません。":"黄色く光っているマスを選んでください！";
-return;
+
+  if(gameOver||!gameStarted||isAI(players[currentPlayer]))return;
+
+  // オンライン対戦では自分の番だけ操作可能
+  if(gameMode==="online"){
+    const mySeat = window.getCurrentOnlineSeat();
+
+    if(currentPlayer !== mySeat - 1){
+      message.textContent = "相手のターンです。お待ちください。";
+      return;
+    }
+  }
+
+  if(mode==="wall"){
+    placeWall(x,y);
+    return;
+  }
+
+  const target=legalMoves.find(m=>m.x===x&&m.y===y);
+
+  if(!target){
+    message.textContent=getPlayerAt(x,y)
+      ?"相手のコマがいるマスには止まれません。"
+      :"黄色く光っているマスを選んでください！";
+    return;
+  }
+
+  movePlayer(x,y);
 }
-movePlayer(x,y);
-}
+
 
 
 function movePlayer(x,y){
   const p=players[currentPlayer];
+
+  // オンライン対戦では、自分の席のターン以外は動かせない
+  if(typeof window.getCurrentOnlineSeat==="function"){
+    const seat=window.getCurrentOnlineSeat();
+
+    if(seat && seat !== currentPlayer + 1){
+      message.textContent="自分のターンではありません。";
+      return;
+    }
+  }
 
   p.x=x;
   p.y=y;
@@ -194,7 +240,6 @@ function movePlayer(x,y){
     message.textContent=
       p.color+" "+p.name+(isAI(p)?" AI":"")+" の勝利！！🏆";
 
-    // 勝利状態もオンライン保存
     if(typeof window.saveOnlineGameState==="function"){
       window.saveOnlineGameState(getGameState());
     }
@@ -207,9 +252,16 @@ function movePlayer(x,y){
     p.color+" "+p.name+" が移動しました！";
 
   nextTurn();
+
+  // オンライン対戦の状態を保存
+  if (
+    gameMode === "online" &&
+    typeof window.saveOnlineGameState === "function"
+  ) {
+    window.saveOnlineGameState(getGameState());
+  }
+
 }
-
-
 
 function nextTurn(){
   if(gameOver)return;
@@ -227,11 +279,6 @@ function nextTurn(){
 
   message.textContent=
     p.color+" "+p.name+(isAI(p)?" AIの思考中...":" のターンです。");
-
-  // オンライン参加中ならゲーム状態を保存
-  if(typeof window.saveOnlineGameState==="function"){
-    window.saveOnlineGameState(getGameState());
-  }
 
   render();
 
@@ -306,6 +353,47 @@ function getGameState() {
     aiDifficulty
   };
 }
+
+function applyOnlineGameState(state) {
+  if (!state) return;
+
+  // プレイヤー情報を復元
+  players = state.players.map(p => ({
+    id: p.id,
+    name: p.name,
+    color: p.color,
+    x: p.x,
+    y: p.y,
+    walls: p.walls
+  }));
+
+  // 壁情報を復元
+  walls = state.walls.map(w => ({
+    x: w.x,
+    y: w.y,
+    type: w.type,
+    owner: w.owner
+  }));
+
+  // ゲーム進行情報を復元
+  currentPlayer = state.currentPlayer;
+  round = state.round;
+  mode = state.mode;
+  wallType = state.wallType;
+  gameOver = state.gameOver;
+  gameStarted = state.gameStarted;
+  gameMode = state.gameMode;
+  aiDifficulty = state.aiDifficulty;
+
+  // 画面を更新
+  render();
+
+  console.log("オンラインゲーム状態を反映しました");
+}
+
+// online.js から呼び出せるようにする
+window.applyOnlineGameState = applyOnlineGameState;
+
 
 // AIが移動先を戦略的に選ぶ
 function chooseAIMove(p,moves){
@@ -505,7 +593,7 @@ window.getGameState = getGameState;
 // オンライン受信データをゲームに反映
 // ========================================
 
-function applyOnlineGameState(state) {
+function applyOnlineGameStateLegacy(state) {
   if (!state) return;
 
   // プレイヤー情報を更新
