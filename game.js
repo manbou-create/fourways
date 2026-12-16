@@ -26,26 +26,122 @@ return y1===y2&&(y1===w.y||y1===w.y+1)&&Math.min(x1,x2)===w.x;
 }
 function canStep(x1,y1,x2,y2){return inside(x2,y2)&&!isBlocked(x1,y1,x2,y2)}
 
-function calculateMoves(p){
-const moves=[],directions=[[0,-1],[1,0],[0,1],[-1,0]];
-function add(x,y){
-if(inside(x,y)&&!getPlayerAt(x,y)&&!moves.some(m=>m.x===x&&m.y===y))moves.push({x,y});
-}
-for(const [dx,dy] of directions){
-const nx=p.x+dx,ny=p.y+dy;
-if(!canStep(p.x,p.y,nx,ny))continue;
-const opponent=getPlayerAt(nx,ny);
-if(!opponent){add(nx,ny);continue}
-const bx=nx+dx,by=ny+dy;
-if(canStep(nx,ny,bx,by)&&!getPlayerAt(bx,by)){add(bx,by)}
-else{
-for(const [sx,sy] of [[-dy,dx],[dy,-dx]]){
-const tx=nx+sx,ty=ny+sy;
-if(canStep(nx,ny,tx,ty)&&!getPlayerAt(tx,ty))add(tx,ty);
-}
-}
-}
-return moves;
+function calculateMoves(p) {
+  const moves = [];
+
+  const directions = [
+    [0, -1],
+    [1, 0],
+    [0, 1],
+    [-1, 0]
+  ];
+
+  function add(x, y) {
+    if (
+      inside(x, y) &&
+      !getPlayerAt(x, y) &&
+      !moves.some(m => m.x === x && m.y === y)
+    ) {
+      moves.push({ x, y });
+    }
+  }
+
+  for (const [dx, dy] of directions) {
+
+    const sx = p.x + dx;
+    const sy = p.y + dy;
+
+    // 最初の一歩に壁があれば移動不可
+    if (!canStep(p.x, p.y, sx, sy)) continue;
+
+    const first = getPlayerAt(sx, sy);
+
+    // 隣が空いていれば通常移動
+    if (!first) {
+      add(sx, sy);
+      continue;
+    }
+
+    // 隣接する相手のグループを探索
+    const queue = [{ x: sx, y: sy }];
+    const visited = new Set([`${sx},${sy}`]);
+    const group = [];
+
+    while (queue.length > 0) {
+      const current = queue.shift();
+
+      group.push(current);
+
+      // グループ内の隣接判定
+      // 駒同士の間の壁は無視する
+      for (const [ndx, ndy] of directions) {
+
+        const nx = current.x + ndx;
+        const ny = current.y + ndy;
+        const key = `${nx},${ny}`;
+
+        const occupant = getPlayerAt(nx, ny);
+
+        if (
+          !inside(nx, ny) ||
+          visited.has(key) ||
+          !occupant ||
+          occupant.id === p.id
+        ) {
+          continue;
+        }
+
+        visited.add(key);
+        queue.push({ x: nx, y: ny });
+      }
+    }
+
+    // 最初に進んだ方向から見た最も奥の距離
+    let maxDepth = -Infinity;
+
+    for (const member of group) {
+      const depth =
+        (member.x - p.x) * dx +
+        (member.y - p.y) * dy;
+
+      maxDepth = Math.max(maxDepth, depth);
+    }
+
+    // 最も奥の列にいる駒をすべて取得
+    const frontRow = group.filter(member => {
+      const depth =
+        (member.x - p.x) * dx +
+        (member.y - p.y) * dy;
+
+      return depth === maxDepth;
+    });
+
+    // 奥の列にいる各駒を基準に移動先を判定
+    for (const front of frontRow) {
+
+      const options = [
+        [dx, dy],    // さらに奥
+        [-dy, dx],   // 横方向1
+        [dy, -dx]    // 横方向2
+      ];
+
+      for (const [ox, oy] of options) {
+
+        const tx = front.x + ox;
+        const ty = front.y + oy;
+
+        // 最後の一歩は壁を確認
+        if (
+          canStep(front.x, front.y, tx, ty) &&
+          !getPlayerAt(tx, ty)
+        ) {
+          add(tx, ty);
+        }
+      }
+    }
+  }
+
+  return moves;
 }
 
 // 壁を考慮した最短ルート探索
